@@ -188,7 +188,8 @@ CREATE TABLE results (
     exam_id         INT            NOT NULL,
     student_id      INT            NOT NULL,
     marks_obtained  DECIMAL(5,2)   NOT NULL,
-    grade           VARCHAR(5)     NULL,
+    grade_point     DECIMAL(3,1)   NULL,
+    updated_by      INT            NULL,
     grade_point     DECIMAL(3,1)   NULL,
     created_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -197,10 +198,39 @@ CREATE TABLE results (
 
     CONSTRAINT fk_results_exam
         FOREIGN KEY (exam_id) REFERENCES exams(exam_id),
-    CONSTRAINT fk_results_student
-        FOREIGN KEY (student_id) REFERENCES students(student_id),
+   CONSTRAINT fk_results_student
+       FOREIGN KEY (student_id) REFERENCES students(student_id),
+
+   CONSTRAINT fk_results_updated_by
+       FOREIGN KEY (updated_by) REFERENCES faculty(faculty_id),
 
     CONSTRAINT chk_results_marks CHECK (marks_obtained >= 0)
+);
+CREATE TABLE result_update_history (
+    history_id       INT AUTO_INCREMENT,
+    result_id        INT NOT NULL,
+    exam_id          INT NOT NULL,
+    student_id       INT NOT NULL,
+    faculty_id       INT NOT NULL,
+    old_marks        DECIMAL(5,2) NOT NULL,
+    new_marks        DECIMAL(5,2) NOT NULL,
+    old_grade        VARCHAR(5) NULL,
+    new_grade        VARCHAR(5) NULL,
+    changed_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (history_id),
+
+    CONSTRAINT fk_history_result
+        FOREIGN KEY (result_id) REFERENCES results(result_id),
+
+    CONSTRAINT fk_history_exam
+        FOREIGN KEY (exam_id) REFERENCES exams(exam_id),
+
+    CONSTRAINT fk_history_student
+        FOREIGN KEY (student_id) REFERENCES students(student_id),
+
+    CONSTRAINT fk_history_faculty
+        FOREIGN KEY (faculty_id) REFERENCES faculty(faculty_id)
 );
 
 CREATE TABLE fee_structures (
@@ -417,6 +447,40 @@ BEGIN
     ) AS subject_results;
 
     RETURN calculated_spi;
+END //
+
+DELIMITER ;
+
+DELIMITER //
+-- TRIGGER TO ADD MARKS CHANGE HISTORY
+CREATE TRIGGER AfterResultMarksUpdate
+AFTER UPDATE ON results
+FOR EACH ROW
+BEGIN
+    IF NOT (OLD.marks_obtained <=> NEW.marks_obtained) THEN
+
+        INSERT INTO result_update_history (
+            result_id,
+            exam_id,
+            student_id,
+            faculty_id,
+            old_marks,
+            new_marks,
+            old_grade,
+            new_grade
+        )
+        VALUES (
+            NEW.result_id,
+            NEW.exam_id,
+            NEW.student_id,
+            NEW.updated_by,
+            OLD.marks_obtained,
+            NEW.marks_obtained,
+            OLD.grade,
+            NEW.grade
+        );
+
+    END IF;
 END //
 
 DELIMITER ;
