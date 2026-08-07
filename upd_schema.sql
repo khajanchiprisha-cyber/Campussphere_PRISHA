@@ -36,6 +36,10 @@ CREATE TABLE students (
     gender             ENUM('MALE', 'FEMALE', 'OTHER') NULL,
     department_id      INT           NOT NULL,
     current_semester   INT           NOT NULL DEFAULT 2,
+    fee_total_amount   DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    fee_amount_paid    DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    fee_status         ENUM('UNPAID', 'PAID') NOT NULL DEFAULT 'UNPAID',
+    fee_due_date       DATE          NULL,
     is_active          BOOLEAN       NOT NULL DEFAULT TRUE,
     created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -79,6 +83,7 @@ CREATE TABLE faculty (
 
 CREATE TABLE courses (
     course_id       INT AUTO_INCREMENT,
+    department_id   INT NOT NULL,
     course_code     VARCHAR(20) NOT NULL,
     course_name     VARCHAR(100) NOT NULL,
     credits         INT NOT NULL,
@@ -87,6 +92,9 @@ CREATE TABLE courses (
 
     PRIMARY KEY (course_id),
     UNIQUE KEY uk_courses_code (course_code),
+
+    CONSTRAINT fk_courses_dept
+        FOREIGN KEY (department_id) REFERENCES departments(department_id),
 
     CONSTRAINT chk_courses_credits
         CHECK (credits BETWEEN 1 AND 6)
@@ -188,9 +196,9 @@ CREATE TABLE results (
     exam_id         INT            NOT NULL,
     student_id      INT            NOT NULL,
     marks_obtained  DECIMAL(5,2)   NOT NULL,
+    grade           VARCHAR(5)     NULL,
     grade_point     DECIMAL(3,1)   NULL,
     updated_by      INT            NULL,
-    grade_point     DECIMAL(3,1)   NULL,
     created_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (result_id),
@@ -246,28 +254,11 @@ CREATE TABLE fee_structures (
     CONSTRAINT chk_fs_amount CHECK (amount > 0)
 );
 
-CREATE TABLE fee_records (
-    fee_record_id  INT AUTO_INCREMENT,
-    student_id     INT NOT NULL,
-    total_amount   DECIMAL(10,2) NOT NULL,
-    amount_paid    DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    status         ENUM('UNPAID', 'PAID') NOT NULL DEFAULT 'UNPAID',
-    due_date       DATE NOT NULL,
-    created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    PRIMARY KEY (fee_record_id),
-    UNIQUE KEY uk_fee_record_student (student_id),
-
-    CONSTRAINT fk_fr_student
-        FOREIGN KEY (student_id) REFERENCES students(student_id),
-
-    CONSTRAINT chk_fr_amounts
-        CHECK (amount_paid = 0 OR amount_paid = total_amount)
-);
 
 CREATE TABLE fee_payments (
     payment_id      INT            AUTO_INCREMENT,
-    fee_record_id   INT            NOT NULL,
+    student_id      INT            NOT NULL,
     amount          DECIMAL(10,2)  NOT NULL,
     payment_date    DATE           NOT NULL,
     payment_method  ENUM('CASH', 'ONLINE', 'CHEQUE') NOT NULL,
@@ -275,8 +266,8 @@ CREATE TABLE fee_payments (
 
     PRIMARY KEY (payment_id),
 
-    CONSTRAINT fk_fp_fee_record
-        FOREIGN KEY (fee_record_id) REFERENCES fee_records(fee_record_id),
+    CONSTRAINT fk_fp_student
+        FOREIGN KEY (student_id) REFERENCES students(student_id),
 
     CONSTRAINT chk_fp_amount CHECK (amount > 0)
 );
@@ -364,26 +355,23 @@ BEFORE INSERT ON fee_payments
 FOR EACH ROW
 BEGIN
     DECLARE fee_total DECIMAL(10,2);
-    DECLARE fee_status VARCHAR(10);
+    DECLARE curr_status VARCHAR(10);
 
-    SELECT total_amount, status
-    INTO fee_total, fee_status
-    FROM fee_records
-    WHERE fee_record_id = NEW.fee_record_id;
+    SELECT fee_total_amount, fee_status
+    INTO fee_total, curr_status
+    FROM students
+    WHERE student_id = NEW.student_id;
 
-    IF fee_status IS NULL THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Fee record does not exist.';
+    IF curr_status IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student fee record does not exist.';
     END IF;
 
-    IF fee_status = 'PAID' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'This fee record is already paid.';
+    IF curr_status = 'PAID' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This fee is already paid.';
     END IF;
 
     IF NEW.amount <> fee_total THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Only full fee payment is allowed.';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only full fee payment is allowed.';
     END IF;
 END //
 
@@ -391,10 +379,10 @@ CREATE TRIGGER AfterFullFeePayment
 AFTER INSERT ON fee_payments
 FOR EACH ROW
 BEGIN
-    UPDATE fee_records
-    SET amount_paid = total_amount,
-        status = 'PAID'
-    WHERE fee_record_id = NEW.fee_record_id;
+    UPDATE students
+    SET fee_amount_paid = fee_total_amount,
+        fee_status = 'PAID'
+    WHERE student_id = NEW.student_id;
 END //
 
 DELIMITER ;

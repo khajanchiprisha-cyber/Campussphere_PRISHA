@@ -101,23 +101,23 @@ INSERT INTO students (
     date_of_birth, gender, department_id, current_semester
 )
 VALUES
-(12, 'CE2026001', 'Aarav Khan',
+(12, '101', 'Aarav Khan',
  'aarav@student.edu', '9800000001',
  '2007-01-10', 'MALE', 1, 2),
 
-(13, 'CE2026002', 'Sara Patel',
+(13, '102', 'Sara Patel',
  'sara@student.edu', '9800000002',
  '2007-02-15', 'FEMALE', 1, 2),
 
-(14, 'CE2026003', 'Rohan Verma',
+(14, '103', 'Rohan Verma',
  'rohan@student.edu', '9800000003',
  '2007-03-20', 'MALE', 1, 2),
 
-(15, 'CE2026004', 'Meera Iyer',
+(15, '104', 'Meera Iyer',
  'meera@student.edu', '9800000004',
  '2007-04-12', 'FEMALE', 1, 2),
 
-(16, 'CE2026005', 'Aditya Rao',
+(16, '105', 'Aditya Rao',
  'aditya@student.edu', '9800000005',
  '2007-05-25', 'MALE', 1, 2),
 
@@ -161,35 +161,35 @@ VALUES
  'kunal@student.edu', '9800000015',
  '2007-10-15', 'MALE', 3, 2),
 
-(27, 'IT2026001', 'Tanvi Mehta',
+(27, '106', 'Tanvi Mehta',
  'tanvi@student.edu', '9800000016',
  '2007-01-07', 'FEMALE', 4, 2),
 
-(28, 'IT2026002', 'Harsh Patel',
+(28, '107', 'Harsh Patel',
  'harsh@student.edu', '9800000017',
  '2007-02-13', 'MALE', 4, 2),
 
-(29, 'IT2026003', 'Simran Kaur',
+(29, '108', 'Simran Kaur',
  'simran@student.edu', '9800000018',
  '2007-03-19', 'FEMALE', 4, 2),
 
-(30, 'IT2026004', 'Manav Joshi',
+(30, '109', 'Manav Joshi',
  'manav@student.edu', '9800000019',
  '2007-04-23', 'MALE', 4, 2),
 
-(31, 'IT2026005', 'Aditi Mishra',
+(31, '110', 'Aditi Mishra',
  'aditi@student.edu', '9800000020',
  '2007-05-29', 'FEMALE', 4, 2);
 
 -- ---------------- SEMESTER 2 COURSES ----------------
 
-INSERT INTO courses (course_code, course_name, credits)
+INSERT INTO courses (department_id, course_code, course_name, credits)
 VALUES
-('DSJ201', 'Data Structures using Java', 4),
-('DBMS201', 'Database Management System', 4),
-('MTH201', 'Mathematics II', 4),
-('FEEE201', 'Fundamentals of Electronics', 3),
-('OOPJ201', 'Object Oriented Programming using Java', 4);
+(1, 'DSJ201', 'Data Structures using Java', 4),
+(1, 'DBMS201', 'Database Management System', 4),
+(2, 'MTH201', 'Mathematics II', 4),
+(3, 'FEEE201', 'Fundamentals of Electronics', 3),
+(4, 'OOPJ201', 'Object Oriented Programming using Java', 4);
 
 -- ---------------- FACULTY COURSE ASSIGNMENTS ----------------
 
@@ -346,25 +346,20 @@ VALUES
 ('EXAM', 2000.00, TRUE),
 ('LIBRARY', 1000.00, TRUE);
 
--- ---------------- FEE RECORDS ----------------
+-- ---------------- STUDENT FEES INITIALIZATION ----------------
 -- Initially every student is UNPAID.
 
-INSERT INTO fee_records (
-    student_id, total_amount, amount_paid, status, due_date
-)
-SELECT
-    s.student_id,
-    53000.00,
-    0.00,
-    'UNPAID',
-    DATE_ADD(CURDATE(), INTERVAL 30 DAY)
-FROM students s;
+UPDATE students
+SET fee_total_amount = 53000.00,
+    fee_amount_paid = 0.00,
+    fee_status = 'UNPAID',
+    fee_due_date = DATE_ADD(CURDATE(), INTERVAL 30 DAY);
 
 -- ---------------- FEE PAYMENTS ----------------
 -- The trigger automatically changes Students 1 to 5 from UNPAID to PAID.
 
 INSERT INTO fee_payments (
-    fee_record_id,
+    student_id,
     amount,
     payment_date,
     payment_method
